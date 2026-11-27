@@ -1,20 +1,17 @@
-from collections.abc import Callable
+import atexit
 import logging
+import pickle
+from collections.abc import Callable
+from pathlib import Path
 from typing import Any, Concatenate, Optional, Union
 
 import numpy as np
-
 import sympy as sym
-import sympy.physics.quantum.spin as spin
 import sympy.physics.quantum.cg as cg
+import sympy.physics.quantum.spin as spin
 from tqdm import tqdm
 
 from wigner.utils import trigsimp
-
-import atexit
-from pathlib import Path
-import pickle
-
 
 logger = logging.getLogger(__name__)
 
@@ -158,7 +155,7 @@ class Su2Group:
 
         _cache = cls._get_cache()
         if dim not in _cache:
-            _cache[dim] = Su2Group._new(dim)
+            _cache[dim] = cls._new(dim)
 
         return _cache[dim]
 
@@ -191,18 +188,46 @@ class Su2Group:
         )
 
     @property
-    def jx(self) -> sym.ImmutableSparseMatrix:
-        if not hasattr(self, "_jx"):
-            self._jx = self.rep_matrix(spin.Jx / spin.hbar)
+    def jp(self) -> sym.ImmutableSparseMatrix:
+        if not hasattr(self, "_jp"):
+            self._jp = self.rep_matrix(spin.Jplus / spin.hbar)
 
-        return self._jx
+        return self._jp
+
+    @property
+    def jm(self) -> sym.ImmutableSparseMatrix:
+        if not hasattr(self, "_jm"):
+            self._jm = self.rep_matrix(spin.Jminus / spin.hbar)
+
+        return self._jm
+
+    @property
+    def jx(self) -> sym.ImmutableSparseMatrix:
+        return (self.jp + self.jm) / sym.Integer(2)
+
+    @property
+    def rx(self) -> sym.ImmutableSparseMatrix:
+        if not hasattr(self, "_rx"):
+            _theta = sym.symbols("theta", real=True)
+            self._rx = sym.simplify(
+                sym.ImmutableSparseMatrix(sym.exp(-sym.I * _theta * self.jx))
+            )
+
+        return self._rx
 
     @property
     def jy(self) -> sym.ImmutableSparseMatrix:
-        if not hasattr(self, "_jy"):
-            self._jy = self.rep_matrix(spin.Jy / spin.hbar)
+        return (self.jp - self.jm) / (sym.Integer(2) * sym.I)
 
-        return self._jy
+    @property
+    def ry(self) -> sym.ImmutableSparseMatrix:
+        if not hasattr(self, "_ry"):
+            _theta = sym.symbols("theta", real=True)
+            self._ry = sym.simplify(
+                sym.ImmutableSparseMatrix(sym.exp(-sym.I * _theta * self.jy))
+            )
+
+        return self._ry
 
     @property
     def jz(self) -> sym.ImmutableSparseMatrix:
@@ -212,12 +237,20 @@ class Su2Group:
         return self._jz
 
     @property
+    def rz(self) -> sym.ImmutableSparseMatrix:
+        if not hasattr(self, "_rz"):
+            _theta = sym.symbols("theta", real=True)
+            self._rz = sym.simplify(
+                sym.ImmutableSparseMatrix(sym.exp(-sym.I * _theta * self.jz))
+            )
+
+        return self._rz
+
+    @property
     def disp(self) -> sym.ImmutableDenseMatrix:
         if not hasattr(self, "_disp"):
             _theta, _phi = sym.symbols("theta, phi", real=True)
-            self._disp = sym.ImmutableDenseMatrix(
-                sym.exp(-sym.I * _phi * self.jz) @ sym.exp(-sym.I * _theta * self.jy)
-            )
+            self._disp = self.rz.subs(_theta, _phi) @ self.ry
 
         return self._disp
 

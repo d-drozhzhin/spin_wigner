@@ -1,0 +1,26 @@
+[[source]]
+url = "https://pypi.org/simple"
+verify_ssl = true
+name = "pypi"
+
+[packages]
+pytest = "*"
+numpy = "*"
+scipy = "*"
+sympy = "*"
+ipykernel = "*"
+matplotlib = "*"
+ipympl = "*"
+plotly = "*"
+anywidget = "*"
+tqdm = "*"
+nbformat = "*"
+kaleido = "*"
+networkx = "*"
+qiskit = "*"
+
+[dev-packages]
+scikit-learn = "*"
+
+[requires]
+python_version = ">= 3.14"
