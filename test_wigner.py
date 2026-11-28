@@ -1,17 +1,17 @@
-import atexit
-from itertools import product
 import logging
-import pytest
+from itertools import product
 
+import pytest
 import sympy as sym
 
-from wigner import Su2Group
+from wigner import PHI, THETA, Su2Group
 
 Su2Group._cache_dir = None
 
 logger = logging.getLogger(__name__)
 
 DIMS = [2, 3, 4, 5]
+FAMILY = [0, 1, -1]
 
 
 @pytest.mark.parametrize("dim", DIMS)
@@ -56,6 +56,37 @@ def simp(expr: sym.Expr) -> sym.Expr:
     return sym.simplify(sym.expand_complex(expr))
 
 
+@pytest.mark.parametrize("dim, s", list(product(DIMS, FAMILY)))
+def test_wigner_reality(dim: int, s: int):
+    group = Su2Group(dim, s)
+
+    logger.debug("%s", group.parity)
+
+    assert sym.Eq(group.parity.H, group.parity) == sym.true
+    assert sym.Eq(group.kernel.H, group.kernel) == sym.true
+
+    assert sym.Eq(group.parity, group.kernel.subs(THETA, 0).subs(PHI, 0)) == sym.true
+
+
+@pytest.mark.parametrize("dim, s", list(product(DIMS, FAMILY)))
+def test_wigner_standarization(dim: int, s: int):
+    group = Su2Group(dim, s)
+
+    assert (
+        sym.Eq(
+            sym.simplify(
+                sym.integrate(
+                    group.kernel * group.dmu,
+                    (THETA, 0, sym.pi),
+                    (PHI, 0, 2 * sym.pi),
+                )
+            ),
+            sym.eye(dim),
+        )
+        == sym.true
+    )
+
+
 @pytest.mark.parametrize("dim", DIMS)
 def test_wigner_displacement(dim: int):
     group = Su2Group(dim)
@@ -63,12 +94,11 @@ def test_wigner_displacement(dim: int):
     assert simp(group.disp.H @ group.disp) == sym.eye(dim)
     assert group.disp.shape == (dim, dim)
 
-    theta, phi = sym.symbols("theta, phi", real=True)
-    assert not group.disp.free_symbols.difference([theta, phi])
+    assert not group.disp.free_symbols.difference([THETA, PHI])
 
     disp = group.disp
-    disp_theta = disp.diff(theta)
-    disp_phi = disp.diff(phi)
+    disp_theta = disp.diff(THETA)
+    disp_phi = disp.diff(PHI)
 
     assert sym.ImmutableDenseMatrix.zeros(dim, dim).is_zero_matrix
 
@@ -121,36 +151,15 @@ def test_wigner_operator(dim: int):
 def test_wigner_basis(dim: int):
     group = Su2Group(dim)
 
-    theta, phi = sym.symbols("theta, phi", real=True)
-
     assert len(group.wigner_basis) == len(group.gell_mann_basis)
 
-    for wg in group.wigner_basis:
+    for wg in group.wigner_basis + [group.wigner_transform_expr]:
         logger.debug("%s", wg)
 
-        for k in range(1, dim):
-            assert wg.count(sym.cos(k * theta) ** 2) == 0
-            assert wg.count(sym.sin(k * theta) ** 2) == 0
+        for angle in [THETA, PHI]:
+            for k in range(1, dim):
+                assert wg.count(sym.cos(k * angle) ** 2) == 0
+                assert wg.count(sym.sin(k * angle) ** 2) == 0
 
-            for l in range(1, dim):
-                assert wg.count(sym.cos(k * theta) * sym.sin(l * theta)) == 0
-
-
-@pytest.mark.parametrize("dim", DIMS)
-def test_wigner_transform(dim: int):
-    group = Su2Group(dim)
-
-    theta, phi = sym.symbols("theta, phi", real=True)
-
-    wg = group.wigner_transform_expr
-    logger.debug("%s", wg)
-
-    for k in range(1, dim):
-        assert wg.count(sym.cos(k * theta) ** 2) == 0
-        assert wg.count(sym.sin(k * theta) ** 2) == 0
-
-        for l in range(1, dim):
-            assert wg.count(sym.cos(k * theta) * sym.sin(l * theta)) == 0
-
-        assert wg.count(sym.cos(k * theta)) <= 1
-        assert wg.count(sym.sin(k * theta)) <= 1
+                for l in range(1, dim):
+                    assert wg.count(sym.cos(k * angle) * sym.sin(l * angle)) == 0

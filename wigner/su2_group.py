@@ -59,9 +59,12 @@ def _gell_mann_basis(d: int) -> list[sym.ImmutableSparseMatrix]:
     return _gell_mann_z(d) + _gell_mann_x(d) + _gell_mann_y(d)
 
 
+THETA, PHI = sym.symbols("theta, phi", real=True)
+
+
 class Su2Group:
     _cache_dir: Optional[Path] = Path(__file__).parent / ".cache"
-    _cache: Optional[dict[int, Su2Group]] = None
+    _cache: Optional[dict[tuple[int, sym.Expr], Su2Group]] = None
     _cached_attrs: list[str] = [
         "_jx",
         "_jy",
@@ -74,8 +77,12 @@ class Su2Group:
         "_wg_expr",
     ]
 
+    # Dimension of this representation
     _dim: int
     _j: Union[sym.Integer, sym.Rational]
+
+    # Label of the Stratonovich-Weyl kernel, in range [-1,+1]
+    _s: sym.Expr
 
     _jx: sym.ImmutableSparseMatrix
     _jy: sym.ImmutableSparseMatrix
@@ -95,11 +102,15 @@ class Su2Group:
     ]
 
     @classmethod
-    def _new(cls, dim: int, **cached_obj: Optional[dict[str, Any]]) -> Su2Group:
+    def _new(
+        cls, dim: int, s: sym.Expr, **cached_obj: Optional[dict[str, Any]]
+    ) -> Su2Group:
         group = object.__new__(Su2Group)
 
         group._dim = dim
         group._j = (sym.Integer(group._dim) - 1) / 2
+
+        group._s = s
 
         if cached_obj is not None:
             for key in cls._cached_attrs:
@@ -109,7 +120,7 @@ class Su2Group:
         return group
 
     def _get_obj(self) -> dict[str, Any]:
-        cached_obj: dict[str, Any] = {"dim": self.dim}
+        cached_obj: dict[str, Any] = {"dim": self.dim, "s": self.s}
 
         for key in self._cached_attrs:
             if hasattr(self, key):
@@ -118,7 +129,7 @@ class Su2Group:
         return cached_obj
 
     @classmethod
-    def _get_cache(cls) -> dict[int, Su2Group]:
+    def _get_cache(cls) -> dict[tuple[int, sym.Expr], Su2Group]:
         if cls._cache is None:
 
             cached_list: list[dict[str, Any]] = []
@@ -130,34 +141,47 @@ class Su2Group:
                 except FileNotFoundError:
                     pass
 
-            cls._cache = {
-                cached_obj["dim"]: Su2Group._new(**cached_obj)
-                for cached_obj in cached_list
-            }
+            cls._cache = {}
+            for cached_obj in cached_list:
+                try:
+                    dim = cached_obj["dim"]
+                    s = cached_obj["s"]
+                    cls._cache[dim, s] = Su2Group._new(**cached_obj)
+                except KeyError:
+                    pass
 
         return cls._cache
 
     @classmethod
     def _dump_cache(cls) -> None:
-        if cls._cache is not None:
+        if cls._cache_dir is not None and cls._cache is not None:
+            cls._cache_dir.mkdir(exist_ok=True)
+
             cache = cls._get_cache()
-            cached_list = [cache[dim]._get_obj() for dim in sorted(cache)]
+            cached_list = [cache[dim, s]._get_obj() for dim, s in sorted(cache)]
 
-            if cls._cache_dir is not None:
-                cls._cache_dir.mkdir(exist_ok=True)
+            with (cls._cache_dir / f"{cls.__name__}.pkl").open("wb") as f:
+                pickle.dump(cached_list, f)
 
-                with (cls._cache_dir / f"{cls.__name__}.pkl").open("wb") as f:
-                    pickle.dump(cached_list, f)
-
-    def __new__(cls, dim: int) -> Su2Group:
+    def __new__(cls, dim: int, s: Any = 0) -> Su2Group:
         if not isinstance(dim, int) or dim <= 0:
             raise ValueError(f"Value of `dim` should be positive integer")
 
-        _cache = cls._get_cache()
-        if dim not in _cache:
-            _cache[dim] = cls._new(dim)
+        s: sym.Expr = sym.sympify(s, strict=True)
+        if s.free_symbols:
+            raise ValueError(f"Value of `s` should be constant")
+        if (
+            s.is_real != sym.true
+            or sym.Gt(s, 1) == sym.true
+            or sym.Lt(s, -1) == sym.true
+        ):
+            raise ValueError(f"Value of `s` should be real number in range [-1,+1]")
 
-        return _cache[dim]
+        _cache = cls._get_cache()
+        if (dim, s) not in _cache:
+            _cache[dim, s] = cls._new(dim, s)
+
+        return _cache[dim, s]
 
     @property
     def dim(self) -> int:
@@ -166,6 +190,10 @@ class Su2Group:
     @property
     def j(self) -> Union[sym.Integer, sym.Rational]:
         return self._j
+
+    @property
+    def s(self) -> sym.Expr:
+        return self._s
 
     @property
     def gell_mann_basis(self) -> list[sym.ImmutableSparseMatrix]:
@@ -208,9 +236,8 @@ class Su2Group:
     @property
     def rx(self) -> sym.ImmutableSparseMatrix:
         if not hasattr(self, "_rx"):
-            _theta = sym.symbols("theta", real=True)
             self._rx = sym.simplify(
-                sym.ImmutableSparseMatrix(sym.exp(-sym.I * _theta * self.jx))
+                sym.ImmutableSparseMatrix(sym.exp(-sym.I * THETA * self.jx))
             )
 
         return self._rx
@@ -222,9 +249,8 @@ class Su2Group:
     @property
     def ry(self) -> sym.ImmutableSparseMatrix:
         if not hasattr(self, "_ry"):
-            _theta = sym.symbols("theta", real=True)
             self._ry = sym.simplify(
-                sym.ImmutableSparseMatrix(sym.exp(-sym.I * _theta * self.jy))
+                sym.ImmutableSparseMatrix(sym.exp(-sym.I * THETA * self.jy))
             )
 
         return self._ry
@@ -239,9 +265,8 @@ class Su2Group:
     @property
     def rz(self) -> sym.ImmutableSparseMatrix:
         if not hasattr(self, "_rz"):
-            _theta = sym.symbols("theta", real=True)
             self._rz = sym.simplify(
-                sym.ImmutableSparseMatrix(sym.exp(-sym.I * _theta * self.jz))
+                sym.ImmutableSparseMatrix(sym.exp(-sym.I * THETA * self.jz))
             )
 
         return self._rz
@@ -249,8 +274,7 @@ class Su2Group:
     @property
     def disp(self) -> sym.ImmutableDenseMatrix:
         if not hasattr(self, "_disp"):
-            _theta, _phi = sym.symbols("theta, phi", real=True)
-            self._disp = self.rz.subs(_theta, _phi) @ self.ry
+            self._disp = self.rz.subs(THETA, PHI) @ self.ry
 
         return self._disp
 
@@ -258,7 +282,9 @@ class Su2Group:
         j = self.j
         return sym.simplify(
             sum(
-                (2 * l + 1) * cg.CG(j, j - n, l, 0, j, j - n).doit()
+                (2 * l + 1)
+                * cg.CG(j, j - n, l, 0, j, j - n).doit()
+                * cg.CG(j, j, l, 0, j, j).doit() ** -self.s
                 for l in range(2 * j + 1)
             )
             / (2 * j + 1)
@@ -282,6 +308,10 @@ class Su2Group:
             )
 
         return self._kernel
+
+    @property
+    def dmu(self) -> sym.Expr:
+        return (2 * self.j + 1) / (4 * sym.pi) * sym.sin(THETA)
 
     def _wigner_pure(self, psi: sym.NDimArray | sym.MatrixBase) -> sym.Expr:
         d = self.dim
@@ -317,12 +347,10 @@ class Su2Group:
 
         x = sym.expand(x)
 
-        theta, phi = sym.symbols("theta, phi", real=True)
-
-        gens_theta = _gens(theta, self.dim)
+        gens_theta = _gens(THETA, self.dim)
         xc0, xcs = _decomp(x, gens_theta)
 
-        gens_phi = _gens(phi, self.dim)
+        gens_phi = _gens(PHI, self.dim)
         xc0 = _comp(*_decomp(sym.re(xc0), gens_phi), gens_phi)
         xcs = [_comp(*_decomp(sym.re(xc), gens_phi), gens_phi) for xc in xcs]
 
@@ -332,9 +360,10 @@ class Su2Group:
     def wigner_basis(self) -> list[sym.Expr]:
         if not hasattr(self, "_wg_basis"):
             _wg_basis = []
-            for gm in tqdm(
-                self.gell_mann_basis, desc=f"Wigner basis for Su2Group({self.dim})"
-            ):
+            # for gm in tqdm(
+            #     self.gell_mann_basis, desc=f"Wigner basis for Su2Group({self.dim})"
+            # ):
+            for gm in self.gell_mann_basis:
                 _wg_basis += [self._wg_simp(self._wigner_op(gm))]
 
             self._wg_basis = _wg_basis
@@ -380,10 +409,9 @@ class Su2Group:
         rdx, cdx = np.triu_indices(d)
 
         if not hasattr(self, "_wg_transform"):
-            _theta, _phi = sym.symbols("theta, phi", real=True)
             _op_triu = sym.symarray("o", (d, d), complex=True)[rdx, cdx]
 
-            _args = (_theta, _phi, *_op_triu)
+            _args = (THETA, PHI, *_op_triu)
             assert not self.wigner_transform_expr.free_symbols.difference(_args)
             assert self.wigner_transform_expr.is_real
 
