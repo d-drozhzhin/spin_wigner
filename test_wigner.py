@@ -5,7 +5,6 @@ import pytest
 import sympy as sym
 
 from wigner import PHI, THETA, Su2Group
-from wigner.utils import trigsimp
 
 Su2Group._cache_dir = None
 
@@ -178,14 +177,12 @@ def test_wigner_operator(dim: int):
         wg0 = group._wigner_op(gm)
         assert sym.im(wg0).is_zero
 
-        wg1 = trigsimp(
-            sum(
-                ein_val * sum(group._wigner_pure(ein_vec) for ein_vec in ein_vecs)
-                for ein_val, _, ein_vecs in gm.eigenvects()
-                if not ein_val.is_zero
-            )
+        wg1 = sum(
+            ein_val * sum(group._wigner_pure(ein_vec) for ein_vec in ein_vecs)
+            for ein_val, _, ein_vecs in gm.eigenvects()
+            if not ein_val.is_zero
         )
-        assert sym.Eq(wg0, wg1) == sym.true
+        assert sym.simplify(wg0 - wg1).is_zero
 
 
 @pytest.mark.parametrize("dim", DIMS)

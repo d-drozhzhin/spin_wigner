@@ -13,7 +13,11 @@ while True:
     print(dim)
 
     for s in [0, 1, -1]:
-        if force and Su2Group._cache is not None:
+        if (
+            force
+            and Su2Group._cache is not None
+            and (dim, sym.sympify(s)) in Su2Group._cache
+        ):
             del Su2Group._cache[dim, sym.sympify(s)]
 
         Su2Group(dim, s).kernel

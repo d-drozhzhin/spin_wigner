@@ -314,16 +314,21 @@ class Su2Group:
         return (2 * self.j + 1) / (4 * sym.pi) * sym.sin(THETA)
 
     def _wigner_pure(self, psi: sym.NDimArray | sym.MatrixBase) -> sym.Expr:
-        psi = sym.ImmutableDenseMatrix(psi).normalized()
-        return trigsimp((psi.H @ self.kernel @ psi)[0])
+        psi = sym.ImmutableDenseMatrix(psi).reshape(self.dim, 1).normalized()
+        return self._wigner_op(psi @ psi.H)
 
     def _wigner_op(self, op: sym.NDimArray | sym.MatrixBase) -> sym.Expr:
         op = sym.ImmutableDenseMatrix(op)
-        return trigsimp(sym.trace(op @ self.kernel))
+        assert op.is_hermitian
+        return self._normalized_cos_sin(sym.trace(op @ self.kernel))
 
     def _normalized_cos_sin(self, x: sym.Expr) -> sym.Expr:
-        def _gens(var: sym.Expr, dim: int) -> list[sym.Expr]:
-            return [h(k * var) for h in [sym.cos, sym.sin] for k in range(1, dim)]
+        def _gens(var: sym.Expr, n: int) -> list[sym.Expr]:
+            return (
+                [sym.S(1)]
+                + [sym.cos(k * var) for k in range(1, n)]
+                + [sym.sin(k * var) for k in range(1, n)]
+            )
 
         def _decomp(
             x: sym.Expr, gens: list[sym.Expr]
@@ -336,15 +341,15 @@ class Su2Group:
         def _comp(xc0: sym.Expr, xcs: list[sym.Expr], gens: list[sym.Expr]) -> sym.Expr:
             return sum([xc * gen for xc, gen in zip(xcs, gens)], start=xc0)
 
-        x = sym.expand(x)
+        assert sym.im(x).is_zero
+        x = sym.expand(sym.re(x))
 
-        gens_theta = _gens(THETA, 2 * self.dim)
+        gens_theta = _gens(THETA, self.dim)[1:]
+        gens_phi = _gens(PHI, self.dim)[1:]
+
         xc0, xcs = _decomp(x, gens_theta)
-
-        gens_phi = _gens(PHI, 2 * self.dim)
-        xc0 = _comp(*_decomp(sym.re(xc0), gens_phi), gens_phi)
-        xcs = [_comp(*_decomp(sym.re(xc), gens_phi), gens_phi) for xc in xcs]
-
+        xc0 = _comp(*_decomp(xc0, gens_phi), gens_phi)
+        xcs = [_comp(*_decomp(xc, gens_phi), gens_phi) for xc in xcs]
         return _comp(xc0, xcs, gens_theta)
 
     @property
@@ -355,7 +360,7 @@ class Su2Group:
             #     self.gell_mann_basis, desc=f"Wigner basis for Su2Group({self.dim})"
             # ):
             for gm in self.gell_mann_basis:
-                _wg_basis += [self._normalized_cos_sin(self._wigner_op(gm))]
+                _wg_basis += [self._wigner_op(gm)]
 
             self._wg_basis = _wg_basis
 
@@ -394,16 +399,7 @@ class Su2Group:
                     _op[c, r] = _elt_re - sym.I * _elt_im
 
             assert _op.is_hermitian
-
-            _op_coeff = [
-                sym.simplify(sym.trace(_op @ gm) / sym.trace(gm**2))
-                for gm in self.gell_mann_basis
-            ]
-
-            self._wg_expr = self._normalized_cos_sin(
-                sym.simplify(sym.trace(_op) / d * sym.trace(self.parity))
-                + sym.expand(sum((o * w) for o, w in zip(_op_coeff, self.wigner_basis)))
-            )
+            self._wg_expr = self._wigner_op(_op)
 
         return self._wg_expr
 
