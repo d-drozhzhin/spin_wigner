@@ -1,14 +1,21 @@
+#!python
 import sys
+
+import sympy as sym
 
 from wigner.su2_group import Su2Group
 
 dim_limit = int(sys.argv[1]) if len(sys.argv) > 1 else None
+force = "--force" in sys.argv
 
 dim = 2
 while True:
     print(dim)
 
     for s in [0, 1, -1]:
+        if force and Su2Group._cache is not None:
+            del Su2Group._cache[dim, sym.sympify(s)]
+
         Su2Group(dim, s).kernel
         Su2Group(dim, s).wigner_basis
         Su2Group(dim, s).wigner_transform_expr

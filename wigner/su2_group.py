@@ -9,7 +9,6 @@ import numpy as np
 import sympy as sym
 import sympy.physics.quantum.cg as cg
 import sympy.physics.quantum.spin as spin
-from tqdm import tqdm
 
 from wigner.utils import trigsimp
 
@@ -66,9 +65,9 @@ class Su2Group:
     _cache_dir: Optional[Path] = Path(__file__).parent / ".cache"
     _cache: Optional[dict[tuple[int, sym.Expr], Su2Group]] = None
     _cached_attrs: list[str] = [
-        "_jx",
-        "_jy",
-        "_jz",
+        "_rx",
+        "_ry",
+        "_rz",
         "_disp",
         "_parity",
         "_kernel",
@@ -84,9 +83,13 @@ class Su2Group:
     # Label of the Stratonovich-Weyl kernel, in range [-1,+1]
     _s: sym.Expr
 
-    _jx: sym.ImmutableSparseMatrix
-    _jy: sym.ImmutableSparseMatrix
+    _jp: sym.ImmutableSparseMatrix
+    _jm: sym.ImmutableSparseMatrix
     _jz: sym.ImmutableSparseMatrix
+
+    _rx: sym.ImmutableDenseMatrix
+    _ry: sym.ImmutableDenseMatrix
+    _rz: sym.ImmutableSparseMatrix
 
     _disp: sym.ImmutableDenseMatrix
     _parity: sym.ImmutableSparseMatrix
@@ -217,27 +220,21 @@ class Su2Group:
 
     @property
     def jp(self) -> sym.ImmutableSparseMatrix:
-        if not hasattr(self, "_jp"):
-            self._jp = self.rep_matrix(spin.Jplus / spin.hbar)
-
-        return self._jp
+        return self.rep_matrix(spin.Jplus / spin.hbar)
 
     @property
     def jm(self) -> sym.ImmutableSparseMatrix:
-        if not hasattr(self, "_jm"):
-            self._jm = self.rep_matrix(spin.Jminus / spin.hbar)
-
-        return self._jm
+        return self.rep_matrix(spin.Jminus / spin.hbar)
 
     @property
     def jx(self) -> sym.ImmutableSparseMatrix:
         return (self.jp + self.jm) / sym.Integer(2)
 
     @property
-    def rx(self) -> sym.ImmutableSparseMatrix:
+    def rx(self) -> sym.ImmutableDenseMatrix:
         if not hasattr(self, "_rx"):
-            self._rx = sym.simplify(
-                sym.ImmutableSparseMatrix(sym.exp(-sym.I * THETA * self.jx))
+            self._rx = sym.ImmutableDenseMatrix(
+                sym.simplify(sym.exp(-sym.I * THETA * self.jx))
             )
 
         return self._rx
@@ -247,26 +244,23 @@ class Su2Group:
         return (self.jp - self.jm) / (sym.Integer(2) * sym.I)
 
     @property
-    def ry(self) -> sym.ImmutableSparseMatrix:
+    def ry(self) -> sym.ImmutableDenseMatrix:
         if not hasattr(self, "_ry"):
-            self._ry = sym.simplify(
-                sym.ImmutableSparseMatrix(sym.exp(-sym.I * THETA * self.jy))
+            self._ry = sym.ImmutableDenseMatrix(
+                sym.simplify(sym.exp(-sym.I * THETA * self.jy))
             )
 
         return self._ry
 
     @property
     def jz(self) -> sym.ImmutableSparseMatrix:
-        if not hasattr(self, "_jz"):
-            self._jz = self.rep_matrix(spin.Jz / spin.hbar)
-
-        return self._jz
+        return self.rep_matrix(spin.Jz / spin.hbar)
 
     @property
     def rz(self) -> sym.ImmutableSparseMatrix:
         if not hasattr(self, "_rz"):
-            self._rz = sym.simplify(
-                sym.ImmutableSparseMatrix(sym.exp(-sym.I * THETA * self.jz))
+            self._rz = sym.ImmutableSparseMatrix(
+                sym.simplify(sym.exp(-sym.I * THETA * self.jz))
             )
 
         return self._rz
@@ -347,10 +341,10 @@ class Su2Group:
 
         x = sym.expand(x)
 
-        gens_theta = _gens(THETA, self.dim)
+        gens_theta = _gens(THETA, 2 * self.dim)
         xc0, xcs = _decomp(x, gens_theta)
 
-        gens_phi = _gens(PHI, self.dim)
+        gens_phi = _gens(PHI, 2 * self.dim)
         xc0 = _comp(*_decomp(sym.re(xc0), gens_phi), gens_phi)
         xcs = [_comp(*_decomp(sym.re(xc), gens_phi), gens_phi) for xc in xcs]
 
