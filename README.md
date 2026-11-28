@@ -5,7 +5,7 @@ Run the code to initiate virtual python environment and install dependencies:
 ```shell
 python3 -m venv .venv
 . .venv/bin/activate
-pip install -r requirements.txt
+pipenv install --dev
 ```
 
 Jupyther notebooks are used to demonstrate Wigner function for spin systems:
@@ -50,7 +50,7 @@ Wigner transform of the density matrix is called the Wigner function.
 It is defined as following:
 
 $$
-W_{\hat{\rho}}(\Omega) = \operatorname{Tr}\left( \hat{\rho} ~ \hat{\Delta}(\Omega)  \right)
+W_{\hat{\rho}}(\Omega) = \text{Tr}\left( \hat{\rho} ~ \hat{\Delta}(\Omega)  \right)
 $$
 
 Here:
@@ -66,22 +66,22 @@ $$
 $$
 
 $$
-\operatorname{Tr}\left( \hat{M} \right) = 1 \qquad \operatorname{Tr}\left( \hat{M}^2 \right) = 2j{+}1 = d
+\text{Tr}\left( \hat{M} \right) = 1 \qquad \text{Tr}\left( \hat{M}^2 \right) = 2j{+}1 = d
 $$
 
 ### Wigner transform integral:
 
 $$
-\int_{X} d\mu(\Omega) W_{\hat{A}}(\Omega) = \operatorname{Tr}\left( \hat{A} \right) \qquad d\mu(\Omega) = \frac{2j{+}1}{4\pi} ~ \sin\theta d\theta ~ d\phi
+\int_{X} d\mu(\Omega) W_{\hat{A}}(\Omega) = \text{Tr}\left( \hat{A} \right) \qquad d\mu(\Omega) = \frac{2j{+}1}{4\pi} ~ \sin\theta d\theta ~ d\phi
 $$
 
 ### Upper bound for Wigner transform
 $$
-\Big| W_{\hat{A}}(\Omega) \Big|^2 = \left| \operatorname{Tr}\left( \hat{A} ~ \hat{\Delta}(\Omega) \right) \right|^2 \le \operatorname{Tr}\left( \hat{A}^2 \right) ~ \operatorname{Tr}\left( \hat{\Delta}(\Omega)^2 \right) = \operatorname{Tr}\left( \hat{A}^2 \right) ~ \operatorname{Tr}\left( \hat{M}^2 \right) = \operatorname{Tr}\left( \hat{A}^2 \right) ~ (2j{+}1)
+\Big| W_{\hat{A}}(\Omega) \Big|^2 = \left| \text{Tr}\left( \hat{A} ~ \hat{\Delta}(\Omega) \right) \right|^2 \le \text{Tr}\left( \hat{A}^2 \right) ~ \text{Tr}\left( \hat{\Delta}(\Omega)^2 \right) = \text{Tr}\left( \hat{A}^2 \right) ~ \text{Tr}\left( \hat{M}^2 \right) = \text{Tr}\left( \hat{A}^2 \right) ~ (2j{+}1)
 $$
 
 $$
-\Big| W_{\hat{A}}(\Omega) \Big| \le \sqrt{ \operatorname{Tr}\left( \hat{A}^2 \right) ~ (2j{+}1) }
+\Big| W_{\hat{A}}(\Omega) \Big| \le \sqrt{ \text{Tr}\left( \hat{A}^2 \right) ~ (2j{+}1) }
 $$
 
 $$
@@ -99,7 +99,7 @@ $$
 
 $$
 W(\theta, \phi)
-= \operatorname{Tr} \left( \cdots e^{-\iota \phi \hat{J}_z} \cdots e^{\iota \phi \hat{J}_z} \cdots \right) \\
+= \text{Tr} \left( \cdots e^{-\iota \phi \hat{J}_z} \cdots e^{\iota \phi \hat{J}_z} \cdots \right) \\
 = \sum_{m_0,m_1=-j}^{+j} W_{m_0,m_1}(\theta) ~ e^{\iota (m_0-m_1) \phi}
 = \sum_{\mu=-2j}^{+2j} W_\mu(\theta) ~ e^{\iota \mu \phi}
 $$
@@ -128,7 +128,7 @@ $$
 
 $$
 W(\theta, \phi)
-= \operatorname{Tr} \left( \cdots e^{-\iota \theta \hat{J}_y} \cdots e^{\iota \theta \hat{J}_y} \cdots \right) \\
+= \text{Tr} \left( \cdots e^{-\iota \theta \hat{J}_y} \cdots e^{\iota \theta \hat{J}_y} \cdots \right) \\
 = \sum_{l_0,l_1=-j}^{+j} W_{l_0,l_1}(\phi) ~ e^{\iota (l_0-l_1) \theta}
 = \sum_{\lambda=-2j}^{+2j} W_\lambda(\phi) ~ e^{\iota \lambda \theta}
 $$
