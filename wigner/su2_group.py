@@ -2,6 +2,7 @@ import atexit
 import logging
 import pickle
 from collections.abc import Callable
+from itertools import combinations_with_replacement
 from pathlib import Path
 from typing import Any, Concatenate, Optional, Union
 
@@ -97,6 +98,11 @@ class Su2Group:
 
     _gm_basis: list[sym.ImmutableSparseMatrix]
     _wg_basis: list[sym.Expr]
+
+    _triu_ids: tuple[
+        np.ndarray[tuple[int], np.dtype[np.integer]],
+        np.ndarray[tuple[int], np.dtype[np.integer]],
+    ]
 
     _wg_expr: sym.Expr
     _wg_transform: Callable[
@@ -356,20 +362,36 @@ class Su2Group:
         return self._wg_basis
 
     @property
+    def triu_ids(self) -> tuple[
+        np.ndarray[tuple[int], np.dtype[np.integer]],
+        np.ndarray[tuple[int], np.dtype[np.integer]],
+    ]:
+        if not hasattr(self, "_triu_ids"):
+            rdx, cdx = np.array(
+                [[r, c] for r, c in combinations_with_replacement(range(self.dim), r=2)]
+            ).T
+            self._triu_ids = rdx, cdx
+
+        return self._triu_ids
+
+    @property
     def wigner_transform_expr(self) -> sym.Expr:
         d = self.dim
 
         if not hasattr(self, "_wg_expr"):
+            rdx, cdx = self.triu_ids
             _op_elts = sym.symarray("o", (d, d), complex=True)
             _op = sym.Matrix.zeros(d, d)
-            for m in range(d):
-                _op[m, m] = sym.re(_op_elts[m, m])
-                for n in range(m):
-                    _elt_re = sym.re(_op_elts[n, m])
-                    _elt_im = sym.im(_op_elts[n, m])
 
-                    _op[m, n] = _elt_re + sym.I * _elt_im
-                    _op[n, m] = _elt_re - sym.I * _elt_im
+            for r, c in zip(rdx, cdx):
+                if r == c:
+                    _op[r, r] = sym.re(_op_elts[r, r])
+                else:
+                    _elt_re = sym.re(_op_elts[r, c])
+                    _elt_im = sym.im(_op_elts[r, c])
+
+                    _op[r, c] = _elt_re + sym.I * _elt_im
+                    _op[c, r] = _elt_re - sym.I * _elt_im
 
             assert _op.is_hermitian
 
@@ -396,7 +418,7 @@ class Su2Group:
         op: np.typing.ArrayLike,
     ) -> np.ndarray | np.floating:
         d = self.dim
-        rdx, cdx = np.triu_indices(d)
+        rdx, cdx = self.triu_ids
 
         if not hasattr(self, "_wg_transform"):
             _op_triu = sym.symarray("o", (d, d), complex=True)[rdx, cdx]
@@ -413,7 +435,9 @@ class Su2Group:
                 docstring_limit=None,
             )
 
-        op_triu = np.moveaxis(op[..., rdx, cdx], -1, 0)
+        op = np.asarray(op)
+        assert op.shape[:2] == (d, d)
+        op_triu = op[rdx, cdx]
         theta, phi, *op_triu = np.broadcast_arrays(theta, phi, *op_triu)
 
         result = np.asarray(self._wg_transform(theta, phi, *op_triu))
