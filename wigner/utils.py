@@ -70,13 +70,7 @@ def trigsimp(x: sym.Expr) -> sym.Expr:
     if isinstance(x, sym.MatrixExpr):
         r, c = x.shape
         cls = type(x)
-        x = x.as_mutable()
-
-        ij = list(product(range(r), range(c)))
-        for i, j in ij:
-            x[i, j] = trigsimp(x[i, j])
-
-        return cls(x)
+        return cls(r, c, lambda i, j: trigsimp(x[i, j]))
 
     adds: list[sym.Expr] = flat_add(x)
 

@@ -308,23 +308,14 @@ class Su2Group:
         return (2 * self.j + 1) / (4 * sym.pi) * sym.sin(THETA)
 
     def _wigner_pure(self, psi: sym.NDimArray | sym.MatrixBase) -> sym.Expr:
-        d = self.dim
-        psi = sym.ImmutableDenseMatrix(d, 1, psi).normalized()
-
-        return (psi.H @ self.kernel @ psi)[0]
+        psi = sym.ImmutableDenseMatrix(psi).normalized()
+        return trigsimp((psi.H @ self.kernel @ psi)[0])
 
     def _wigner_op(self, op: sym.NDimArray | sym.MatrixBase) -> sym.Expr:
         op = sym.ImmutableDenseMatrix(op)
+        return trigsimp(sym.trace(op @ self.kernel))
 
-        return trigsimp(
-            sum(
-                ein_val * sum(self._wigner_pure(ein_vec) for ein_vec in ein_vecs)
-                for ein_val, _, ein_vecs in op.eigenvects()
-                if not ein_val.is_zero
-            )
-        )
-
-    def _wg_simp(self, x: sym.Expr) -> sym.Expr:
+    def _normalized_cos_sin(self, x: sym.Expr) -> sym.Expr:
         def _gens(var: sym.Expr, dim: int) -> list[sym.Expr]:
             return [h(k * var) for h in [sym.cos, sym.sin] for k in range(1, dim)]
 
@@ -358,7 +349,7 @@ class Su2Group:
             #     self.gell_mann_basis, desc=f"Wigner basis for Su2Group({self.dim})"
             # ):
             for gm in self.gell_mann_basis:
-                _wg_basis += [self._wg_simp(self._wigner_op(gm))]
+                _wg_basis += [self._normalized_cos_sin(self._wigner_op(gm))]
 
             self._wg_basis = _wg_basis
 
@@ -387,8 +378,9 @@ class Su2Group:
                 for gm in self.gell_mann_basis
             ]
 
-            self._wg_expr = sym.simplify(sym.trace(_op) / self.dim) + self._wg_simp(
-                sym.expand(sum((o * w) for o, w in zip(_op_coeff, self.wigner_basis)))
+            self._wg_expr = self._normalized_cos_sin(
+                sym.simplify(sym.trace(_op) / d * sym.trace(self.parity))
+                + sym.expand(sum((o * w) for o, w in zip(_op_coeff, self.wigner_basis)))
             )
 
         return self._wg_expr
