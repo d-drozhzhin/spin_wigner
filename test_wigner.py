@@ -88,6 +88,39 @@ def test_wigner_standarization(dim: int, s: int):
 
 
 @pytest.mark.parametrize("dim", DIMS)
+def test_wigner_upper_bound_0(dim: int):
+    group = Su2Group(dim, 0)
+
+    assert (
+        sym.Eq(group.wigner_transform_upper_bound, sym.simplify(sym.sqrt(dim)))
+        == sym.true
+    )
+
+
+@pytest.mark.parametrize("dim", DIMS)
+def test_wigner_upper_bound_m1(dim: int):
+    group = Su2Group(dim, -1)
+
+    expected = sym.zeros(dim, dim)
+    expected[0, 0] = 1
+    assert sym.Eq(group.parity, expected) == sym.true
+
+    logger.info("%s", group.wigner_transform_upper_bound)
+
+
+@pytest.mark.parametrize("dim", DIMS)
+def test_wigner_upper_bound_p1(dim: int):
+    group = Su2Group(dim, +1)
+
+    expected = sym.zeros(dim, dim)
+    for i in range(dim):
+        expected[i, i] = (-1) ** i * sym.binomial(dim, i + 1)
+    assert sym.Eq(group.parity, expected) == sym.true
+
+    logger.info("%s", group.wigner_transform_upper_bound)
+
+
+@pytest.mark.parametrize("dim", DIMS)
 def test_wigner_displacement(dim: int):
     group = Su2Group(dim)
 
@@ -100,10 +133,8 @@ def test_wigner_displacement(dim: int):
     disp_theta = disp.diff(THETA)
     disp_phi = disp.diff(PHI)
 
-    assert sym.ImmutableDenseMatrix.zeros(dim, dim).is_zero_matrix
-
-    assert simp(disp_theta + sym.I * disp @ group.jy).is_zero_matrix
-    assert simp(disp_phi + sym.I * group.jz @ disp).is_zero_matrix
+    assert sym.Eq(simp(disp_theta + sym.I * disp @ group.jy), sym.zeros(dim))
+    assert sym.Eq(simp(disp_phi + sym.I * group.jz @ disp), sym.zeros(dim))
 
     logger.debug("%s", disp)
 

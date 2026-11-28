@@ -399,6 +399,10 @@ class Su2Group:
 
         return self._wg_expr
 
+    @property
+    def wigner_transform_upper_bound(self) -> sym.Expr:
+        return sym.simplify(sym.sqrt(sym.trace(self.parity**2)))
+
     def wigner_transform(
         self,
         theta: np.typing.ArrayLike,
