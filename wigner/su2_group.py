@@ -1,4 +1,3 @@
-import atexit
 import logging
 import pickle
 from collections.abc import Callable
@@ -445,6 +444,3 @@ class Su2Group:
 
         result = np.asarray(self._wg_transform(theta, phi, *op_triu))
         return result if result.shape else result[()]
-
-
-atexit.register(Su2Group._dump_cache)

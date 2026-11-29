@@ -1,9 +1,13 @@
 #!python
+import atexit
 import sys
 
 import sympy as sym
 
 from wigner.su2_group import Su2Group
+
+atexit.register(Su2Group._dump_cache)
+
 
 dim_limit = int(sys.argv[1]) if len(sys.argv) > 1 else None
 force = "--force" in sys.argv
