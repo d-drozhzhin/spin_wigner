@@ -12,7 +12,7 @@ dim = 2
 while True:
     print(dim)
 
-    for s in [0, 1, -1]:
+    for s in [0, 1, -1, sym.Rational(1, 2), -sym.Rational(1, 2)]:
         if (
             force
             and Su2Group._cache is not None

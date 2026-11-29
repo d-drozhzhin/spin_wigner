@@ -176,7 +176,14 @@ class Su2Group:
         if not isinstance(dim, int) or dim <= 0:
             raise ValueError(f"Value of `dim` should be positive integer")
 
-        s: sym.Expr = sym.sympify(s, strict=True)
+        if isinstance(s, (int, np.integer)):
+            s = sym.Integer(int(s))
+        elif isinstance(s, (float, np.floating, sym.Float)):
+            s = sym.Rational(float(s)).limit_denominator(1_000_000)
+        elif isinstance(s, sym.Expr):
+            s = s
+        else:
+            s: sym.Expr = sym.sympify(s, strict=True)
         if s.free_symbols:
             raise ValueError(f"Value of `s` should be constant")
         if (
