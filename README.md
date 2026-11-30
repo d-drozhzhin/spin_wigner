@@ -147,15 +147,16 @@ $$
 W_\lambda(\phi)
 = \frac{1}{4j{+}1} \sum_{l=-2j}^{+2j} W(\theta_l, \phi) e^{-\iota \lambda \theta_l}
 $$
+
 With real discrete Fourier transform:
+
 $$
-W_\lambda(\phi)
-= \frac{1}{4j{+}1} W(0, \phi)
-+ \frac{1}{4j{+}1} \sum_{l=1}^{+2j} \left( W(\theta_l, \phi) + W(-\theta_l, \phi) \right)
-\cos(\lambda \theta_l)
-\\
+W_\lambda(\phi) = \frac{1}{4j{+}1} W(0, \phi) + \frac{1}{4j{+}1} \sum_{l=1}^{+2j} \left( W(\theta_l, \phi) + W(-\theta_l, \phi) \right) \cos(\lambda \theta_l)
+$$
+
+$$
 W(-\theta, \phi) = W(\theta, \phi \pm \pi)
-\\
+\qquad
 W_{-\lambda}(\phi) = W_\lambda^*(\phi)
 $$
 
@@ -179,6 +180,7 @@ $$
 ### Spherical tomography
 
 Wigner function's decomposition into spherical harmonics:
+
 $$
 W(\theta, \phi) = \sum_{l=0}^{2j} \sum_{m=-l}^{+l} W_{l,m} Y_{l,m}(\theta, \phi)
 $$
@@ -189,6 +191,7 @@ $$
 
 Choose any $\ge d^2$ points $\Omega_i$ and calculate their Wigner function.
 Then solve for $W_{l,m}$:
+
 $$
 W(\Omega_i) = \sum_{l=0}^{2j} \sum_{m=-l}^{+l} W_{l,m} Y_{l,m}(\Omega_i)
 $$
